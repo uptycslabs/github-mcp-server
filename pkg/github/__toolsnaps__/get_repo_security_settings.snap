@@ -1,25 +1,30 @@
 {
   "annotations": {
+    "idempotentHint": false,
     "readOnlyHint": true,
     "title": "Get repository security settings"
   },
   "description": "Get a repository's security configuration: visibility, security_and_analysis (advanced security, secret scanning, push protection, dependabot), and whether private vulnerability reporting is enabled.",
   "inputSchema": {
-    "type": "object",
     "properties": {
       "owner": {
-        "type": "string",
-        "description": "The owner of the repository."
+        "description": "The owner of the repository.",
+        "type": "string"
       },
       "repo": {
-        "type": "string",
-        "description": "The name of the repository."
+        "description": "The name of the repository.",
+        "type": "string"
       }
     },
     "required": [
       "owner",
       "repo"
-    ]
+    ],
+    "type": "object"
   },
-  "name": "get_repo_security_settings"
+  "name": "get_repo_security_settings",
+  "outputSchema": {
+    "additionalProperties": true,
+    "type": "object"
+  }
 }

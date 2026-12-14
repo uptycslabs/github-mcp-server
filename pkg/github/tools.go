@@ -2,12 +2,15 @@ package github
 
 import (
 	"context"
+	"slices"
 	"strings"
 
-	"github.com/github/github-mcp-server/pkg/inventory"
-	"github.com/github/github-mcp-server/pkg/translations"
-	"github.com/google/go-github/v79/github"
+	"github.com/google/go-github/v92/github"
 	"github.com/shurcooL/githubv4"
+
+	"github.com/github/github-mcp-server/v2/pkg/inventory"
+	"github.com/github/github-mcp-server/v2/pkg/translations"
+	"github.com/github/github-mcp-server/v2/pkg/utils"
 )
 
 type GetClientFn func(context.Context) (*github.Client, error)
@@ -28,10 +31,11 @@ var (
 		Icon:        "check-circle",
 	}
 	ToolsetMetadataContext = inventory.ToolsetMetadata{
-		ID:          "context",
-		Description: "Tools that provide context about the current user and GitHub context you are operating in",
-		Default:     true,
-		Icon:        "person",
+		ID:               "context",
+		Description:      "Tools that provide context about the current user and GitHub context you are operating in",
+		Default:          true,
+		Icon:             "person",
+		InstructionsFunc: generateContextToolsetInstructions,
 	}
 	ToolsetMetadataRepos = inventory.ToolsetMetadata{
 		ID:          "repos",
@@ -45,16 +49,18 @@ var (
 		Icon:        "git-branch",
 	}
 	ToolsetMetadataIssues = inventory.ToolsetMetadata{
-		ID:          "issues",
-		Description: "GitHub Issues related tools",
-		Default:     true,
-		Icon:        "issue-opened",
+		ID:               "issues",
+		Description:      "GitHub Issues related tools",
+		Default:          true,
+		Icon:             "issue-opened",
+		InstructionsFunc: generateIssuesToolsetInstructions,
 	}
 	ToolsetMetadataPullRequests = inventory.ToolsetMetadata{
-		ID:          "pull_requests",
-		Description: "GitHub Pull Request related tools",
-		Default:     true,
-		Icon:        "git-pull-request",
+		ID:               "pull_requests",
+		Description:      "GitHub Pull Request related tools",
+		Default:          true,
+		Icon:             "git-pull-request",
+		InstructionsFunc: generatePullRequestsToolsetInstructions,
 	}
 	ToolsetMetadataUsers = inventory.ToolsetMetadata{
 		ID:          "users",
@@ -68,10 +74,20 @@ var (
 		Default:     true,
 		Icon:        "organization",
 	}
+	ToolsetMetadataGovernance = inventory.ToolsetMetadata{
+		ID:          "governance",
+		Description: "Repository governance tools for managing rulesets and custom properties at the repository, organization, and enterprise levels",
+		Icon:        "law",
+	}
 	ToolsetMetadataActions = inventory.ToolsetMetadata{
 		ID:          "actions",
 		Description: "GitHub Actions workflows and CI/CD operations",
 		Icon:        "workflow",
+	}
+	ToolsetMetadataCodeQuality = inventory.ToolsetMetadata{
+		ID:          "code_quality",
+		Description: "GitHub Code Quality related tools",
+		Icon:        "code-square",
 	}
 	ToolsetMetadataCodeSecurity = inventory.ToolsetMetadata{
 		ID:          "code_security",
@@ -94,9 +110,10 @@ var (
 		Icon:        "bell",
 	}
 	ToolsetMetadataDiscussions = inventory.ToolsetMetadata{
-		ID:          "discussions",
-		Description: "GitHub Discussions related tools",
-		Icon:        "comment-discussion",
+		ID:               "discussions",
+		Description:      "GitHub Discussions related tools",
+		Icon:             "comment-discussion",
+		InstructionsFunc: generateDiscussionsToolsetInstructions,
 	}
 	ToolsetMetadataGists = inventory.ToolsetMetadata{
 		ID:          "gists",
@@ -109,19 +126,15 @@ var (
 		Icon:        "shield",
 	}
 	ToolsetMetadataProjects = inventory.ToolsetMetadata{
-		ID:          "projects",
-		Description: "GitHub Projects related tools",
-		Icon:        "project",
+		ID:               "projects",
+		Description:      "GitHub Projects related tools",
+		Icon:             "project",
+		InstructionsFunc: generateProjectsToolsetInstructions,
 	}
 	ToolsetMetadataStargazers = inventory.ToolsetMetadata{
 		ID:          "stargazers",
 		Description: "GitHub Stargazers related tools",
 		Icon:        "star",
-	}
-	ToolsetMetadataDynamic = inventory.ToolsetMetadata{
-		ID:          "dynamic",
-		Description: "Discover GitHub MCP tools that can help achieve tasks by enabling additional sets of tools, you can control the enablement of any toolset to access its tools when this toolset is enabled.",
-		Icon:        "tools",
 	}
 	ToolsetLabels = inventory.ToolsetMetadata{
 		ID:          "labels",
@@ -129,13 +142,46 @@ var (
 		Icon:        "tag",
 	}
 
-	// Remote-only toolsets - these are only available in the remote MCP server
-	// but are documented here for consistency and to enable automated documentation.
 	ToolsetMetadataCopilot = inventory.ToolsetMetadata{
 		ID:          "copilot",
 		Description: "Copilot related tools",
+		Default:     true,
 		Icon:        "copilot",
 	}
+
+	// ToolsetMetadataCopilotAutomations is a non-default toolset for the opt-in Copilot Automations tools.
+	ToolsetMetadataCopilotAutomations = inventory.ToolsetMetadata{
+		ID:          "copilot_automations",
+		Description: "Manage Copilot Automations, their groups and revisions, and the tools and triggers they can use",
+		Icon:        "workflow",
+	}
+
+	// ToolsetMetadataCopilotIssueIntents is a non-default toolset that gates the
+	// opt-in intent-aware Copilot issue assignment tool. Kept out of the default
+	// configuration so its inputs (rationale, confidence, is_suggestion) do not
+	// add schema bloat to the default tool surface.
+	ToolsetMetadataCopilotIssueIntents = inventory.ToolsetMetadata{
+		ID:          "copilot_issue_intents",
+		Description: "Opt-in Copilot issue assignment tools that carry intent metadata (rationale, confidence, suggestion)",
+		Icon:        "copilot",
+	}
+
+	// Feature flag names for granular tool variants.
+	// When active, consolidated tools are replaced by single-purpose granular tools.
+	FeatureFlagIssuesGranular       = "issues_granular"
+	FeatureFlagPullRequestsGranular = "pull_requests_granular"
+)
+
+// HeaderAllowedFeatureFlags returns the feature flags that clients may enable
+// through the X-MCP-Features header or features URL query parameter. It
+// delegates to AllowedFeatureFlags as the single source of truth.
+func HeaderAllowedFeatureFlags() []string {
+	return slices.Clone(AllowedFeatureFlags)
+}
+
+var (
+	// Remote-only toolsets - these are only available in the remote MCP server
+	// but are documented here for consistency and to enable automated documentation.
 	ToolsetMetadataCopilotSpaces = inventory.ToolsetMetadata{
 		ID:          "copilot_spaces",
 		Description: "Copilot Spaces tools",
@@ -148,10 +194,36 @@ var (
 	}
 )
 
+// ToolOption configures how tools are built. Options carry deployment
+// capabilities that are known when the inventory is constructed, so a tool's
+// description and its behaviour are decided from the same value and cannot
+// drift apart.
+type ToolOption func(*toolConfig)
+
+type toolConfig struct {
+	// hostType is the deployment the tools will talk to. The zero value is
+	// dotcom, which is also what an empty GITHUB_HOST resolves to.
+	hostType utils.HostType
+}
+
+// WithHost tells the tools which deployment they will talk to, so those with
+// host-specific capabilities can adapt. Derive it from utils.ParseHostType.
+func WithHost(h utils.HostType) ToolOption {
+	return func(c *toolConfig) { c.hostType = h }
+}
+
+func newToolConfig(opts []ToolOption) toolConfig {
+	var cfg toolConfig
+	for _, opt := range opts {
+		opt(&cfg)
+	}
+	return cfg
+}
+
 // AllTools returns all tools with their embedded toolset metadata.
 // Tool functions return ServerTool directly with toolset info.
-func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
-	return []inventory.ServerTool{
+func AllTools(t translations.TranslationHelperFunc, opts ...ToolOption) []inventory.ServerTool {
+	return withCSVOutput([]inventory.ServerTool{
 		// Context tools
 		GetMe(t),
 		GetTeams(t),
@@ -162,7 +234,9 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		GetFileContents(t),
 		ListCommits(t),
 		SearchCode(t),
+		SearchCommits(t),
 		GetCommit(t),
+		GetFileBlame(t),
 		ListBranches(t),
 		ListTags(t),
 		GetTag(t),
@@ -171,6 +245,7 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		GetReleaseByTag(t),
 		CreateOrUpdateFile(t),
 		CreateRepository(t),
+		DeleteRepository(t),
 		ForkRepository(t),
 		CreateBranch(t),
 		PushFiles(t),
@@ -178,19 +253,27 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		ListStarredRepositories(t),
 		StarRepository(t),
 		UnstarRepository(t),
+		ListRepositoryCollaborators(t),
 
 		// Git tools
 		GetRepositoryTree(t),
 
 		// Issue tools
 		IssueRead(t),
-		SearchIssues(t),
+		SearchIssues(t, opts...),
 		ListIssues(t),
 		ListIssueTypes(t),
+		ListIssueFields(t),
 		IssueWrite(t),
+		UpdateIssueStatus(t),
 		AddIssueComment(t),
-		AssignCopilotToIssue(t),
+		UpdateIssueComment(t),
 		SubIssueWrite(t),
+		IssueDependencyRead(t),
+		IssueDependencyWrite(t),
+		IssueArtifactRead(t),
+		IssueArtifactWrite(t),
+		FindDuplicate(t),
 
 		// User tools
 		SearchUsers(t),
@@ -198,6 +281,12 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		// Organization tools
 		SearchOrgs(t),
 		SearchOrgAuditLogs(t),
+
+		// Governance tools
+		RepositoryRulesetRead(t),
+		CreateRepositoryRuleset(t),
+		CustomPropertiesRead(t),
+		CustomPropertiesWrite(t),
 
 		// Pull request tools
 		PullRequestRead(t),
@@ -207,22 +296,55 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		UpdatePullRequestBranch(t),
 		CreatePullRequest(t),
 		UpdatePullRequest(t),
-		RequestCopilotReview(t),
-		PullRequestReviewWrite(t),
+		PullRequestArtifactRead(t),
+		PullRequestArtifactWrite(t),
+		PullRequestReviewWrite(t, opts...),
 		AddCommentToPendingReview(t),
+		AddReplyToPullRequestComment(t),
+
+		// Copilot tools
+		AssignCopilotToIssue(t),
+		RequestCopilotReview(t),
+		ListAutomations(t),
+		GetAutomation(t),
+		ListAutomationRevisions(t),
+		GetAutomationRevision(t),
+		ListAvailableAutomationTools(t),
+		ListAvailableAutomationTriggers(t),
+		GetAutomationsConfigurationForRepository(t),
+		CreateAutomation(t),
+		UpdateAutomation(t),
+		DeleteAutomation(t),
+		RunAutomation(t),
+		ListAutomationGroups(t),
+		GetAutomationGroup(t),
+		CreateAutomationGroup(t),
+		AddAutomationToGroup(t),
+		RemoveAutomationFromGroup(t),
+		GetCopilotTaskStatus(t),
+
+		// Copilot issue intents (non-default, opt-in)
+		AssignCopilotToIssueWithIntent(t),
+
+		// Code quality tools
+		GetCodeQualityFinding(t),
+		ListCodeQualityFindings(t),
 
 		// Code security tools
 		GetCodeScanningAlert(t),
 		ListCodeScanningAlerts(t),
+		UpdateCodeScanningAlert(t),
 
 		// Secret protection tools
 		GetSecretScanningAlert(t),
 		ListSecretScanningAlerts(t),
+		UpdateSecretScanningAlert(t),
 		ListSecretScanningAlertLocations(t),
 
 		// Dependabot tools
 		GetDependabotAlert(t),
 		ListDependabotAlerts(t),
+		UpdateDependabotAlert(t),
 
 		// Repository security posture tools
 		GetRepoSecuritySettings(t),
@@ -252,24 +374,10 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		ListDiscussions(t),
 		GetDiscussion(t),
 		GetDiscussionComments(t),
+		DiscussionCommentWrite(t),
 		ListDiscussionCategories(t),
 
 		// Actions tools
-		ListWorkflows(t),
-		ListWorkflowRuns(t),
-		GetWorkflowRun(t),
-		GetWorkflowRunLogs(t),
-		ListWorkflowJobs(t),
-		GetJobLogs(t),
-		ListWorkflowRunArtifacts(t),
-		DownloadWorkflowRunArtifact(t),
-		GetWorkflowRunUsage(t),
-		RunWorkflow(t),
-		RerunWorkflowRun(t),
-		RerunFailedJobs(t),
-		CancelWorkflowRun(t),
-		DeleteWorkflowRunLogs(t),
-		// Consolidated Actions tools (enabled via feature flag)
 		ActionsList(t),
 		ActionsGet(t),
 		ActionsRunTrigger(t),
@@ -288,17 +396,6 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		UpdateGist(t),
 
 		// Project tools
-		ListProjects(t),
-		GetProject(t),
-		ListProjectFields(t),
-		GetProjectField(t),
-		ListProjectItems(t),
-		GetProjectItem(t),
-		AddProjectItem(t),
-		DeleteProjectItem(t),
-		UpdateProjectItem(t),
-
-		// Consolidated project tools (enabled via feature flag)
 		ProjectsList(t),
 		ProjectsGet(t),
 		ProjectsWrite(t),
@@ -308,7 +405,50 @@ func AllTools(t translations.TranslationHelperFunc) []inventory.ServerTool {
 		GetLabelForLabelsToolset(t),
 		ListLabels(t),
 		LabelWrite(t),
-	}
+
+		// UI tools (insiders only)
+		UIGet(t),
+
+		// Granular issue tools (feature-flagged, replace consolidated issue_write/sub_issue_write)
+		GranularCreateIssue(t),
+		GranularUpdateIssueTitle(t),
+		GranularUpdateIssueBody(t),
+		GranularUpdateIssueAssignees(t),
+		GranularUpdateIssueLabels(t),
+		GranularUpdateIssueMilestone(t),
+		GranularUpdateIssueType(t),
+		GranularUpdateIssueState(t),
+		GranularAddSubIssue(t),
+		GranularRemoveSubIssue(t),
+		GranularReprioritizeSubIssue(t),
+		GranularSetIssueFields(t),
+		GranularAddIssueReaction(t),
+		GranularRemoveIssueReaction(t),
+		GranularAddIssueCommentReaction(t),
+		GranularRemoveIssueCommentReaction(t),
+		GranularHideIssueComment(t),
+		GranularUnhideIssueComment(t),
+
+		// Granular pull request tools (feature-flagged, replace consolidated update_pull_request/pull_request_review_write)
+		GranularUpdatePullRequestTitle(t),
+		GranularUpdatePullRequestBody(t),
+		GranularUpdatePullRequestState(t),
+		GranularUpdatePullRequestDraftState(t),
+		EnablePullRequestAutoMerge(t),
+		GranularRequestPullRequestReviewers(t),
+		GranularCreatePullRequestReview(t),
+		GranularSubmitPendingPullRequestReview(t),
+		GranularDeletePendingPullRequestReview(t),
+		GranularAddPullRequestReviewComment(t),
+		GranularResolveReviewThread(t, opts...),
+		GranularUnresolveReviewThread(t),
+		GranularAddPullRequestReviewCommentReaction(t),
+		GranularRemovePullRequestReviewCommentReaction(t),
+		GranularHidePullRequestReviewComment(t),
+		GranularUnhidePullRequestReviewComment(t),
+		GranularHidePullRequestReview(t),
+		GranularUnhidePullRequestReview(t),
+	})
 }
 
 // ToBoolPtr converts a bool to a *bool pointer.
@@ -328,7 +468,8 @@ func ToStringPtr(s string) *string {
 // GenerateToolsetsHelp generates the help text for the toolsets flag
 func GenerateToolsetsHelp() string {
 	// Get toolset group to derive defaults and available toolsets
-	r := NewInventory(stubTranslator).Build()
+	// Build() can only fail if WithTools specifies invalid tools - not used here
+	r, _ := NewInventory(stubTranslator).Build()
 
 	// Format default tools from metadata using strings.Builder
 	var defaultBuf strings.Builder
@@ -340,8 +481,8 @@ func GenerateToolsetsHelp() string {
 		defaultBuf.WriteString(string(id))
 	}
 
-	// Get all available toolsets (excludes context and dynamic for display)
-	allToolsets := r.AvailableToolsets("context", "dynamic")
+	// Get all available toolsets (excludes context for display)
+	allToolsets := r.AvailableToolsets("context")
 	var availableBuf strings.Builder
 	const maxLineLength = 70
 	currentLine := ""
@@ -410,7 +551,8 @@ func AddDefaultToolset(result []string) []string {
 	result = RemoveToolset(result, string(ToolsetMetadataDefault.ID))
 
 	// Get default toolset IDs from the Inventory
-	r := NewInventory(stubTranslator).Build()
+	// Build() can only fail if WithTools specifies invalid tools - not used here
+	r, _ := NewInventory(stubTranslator).Build()
 	for _, id := range r.DefaultToolsetIDs() {
 		if !seen[string(id)] {
 			result = append(result, string(id))
@@ -430,12 +572,7 @@ func RemoveToolset(tools []string, toRemove string) []string {
 }
 
 func ContainsToolset(tools []string, toCheck string) bool {
-	for _, tool := range tools {
-		if tool == toCheck {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(tools, toCheck)
 }
 
 // CleanTools cleans tool names by removing duplicates and trimming whitespace.
@@ -462,7 +599,8 @@ func CleanTools(toolNames []string) []string {
 // GetDefaultToolsetIDs returns the IDs of toolsets marked as Default.
 // This is a convenience function that builds an inventory to determine defaults.
 func GetDefaultToolsetIDs() []string {
-	r := NewInventory(stubTranslator).Build()
+	// Build() can only fail if WithTools specifies invalid tools - not used here
+	r, _ := NewInventory(stubTranslator).Build()
 	ids := r.DefaultToolsetIDs()
 	result := make([]string, len(ids))
 	for i, id := range ids {
@@ -476,7 +614,6 @@ func GetDefaultToolsetIDs() []string {
 // in the local server.
 func RemoteOnlyToolsets() []inventory.ToolsetMetadata {
 	return []inventory.ToolsetMetadata{
-		ToolsetMetadataCopilot,
 		ToolsetMetadataCopilotSpaces,
 		ToolsetMetadataSupportSearch,
 	}

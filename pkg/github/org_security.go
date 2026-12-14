@@ -6,12 +6,12 @@ import (
 	"io"
 	"net/http"
 
-	ghErrors "github.com/github/github-mcp-server/pkg/errors"
-	"github.com/github/github-mcp-server/pkg/inventory"
-	"github.com/github/github-mcp-server/pkg/scopes"
-	"github.com/github/github-mcp-server/pkg/translations"
-	"github.com/github/github-mcp-server/pkg/utils"
-	"github.com/google/go-github/v79/github"
+	ghErrors "github.com/github/github-mcp-server/v2/pkg/errors"
+	"github.com/github/github-mcp-server/v2/pkg/inventory"
+	"github.com/github/github-mcp-server/v2/pkg/scopes"
+	"github.com/github/github-mcp-server/v2/pkg/translations"
+	"github.com/github/github-mcp-server/v2/pkg/utils"
+	"github.com/google/go-github/v92/github"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -21,7 +21,7 @@ import (
 // org-wide defaults for advanced security / dependabot / secret scanning.
 // Avoids exposing the full noisy `get_org` payload for posture-only investigations.
 func GetOrgSecuritySettings(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "get_org_security_settings",
@@ -38,7 +38,7 @@ func GetOrgSecuritySettings(t translations.TranslationHelperFunc) inventory.Serv
 				Required: []string{"org"},
 			},
 		},
-		[]scopes.Scope{scopes.ReadOrg},
+		scopes.RequireAll(scopes.ReadOrg),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			org, err := RequiredParam[string](args, "org")
 			if err != nil {
@@ -93,7 +93,7 @@ func GetOrgSecuritySettings(t translations.TranslationHelperFunc) inventory.Serv
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONObjectOutputSchema())
 }
 
 // listOrgMembersFiltered is the shared handler for list_org_admins and
@@ -144,7 +144,7 @@ func listOrgMembersFiltered(role, filter, errCtx string) func(ctx context.Contex
 
 // ListOrgAdmins lists organization owners (role=admin members).
 func ListOrgAdmins(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "list_org_admins",
@@ -161,14 +161,14 @@ func ListOrgAdmins(t translations.TranslationHelperFunc) inventory.ServerTool {
 				Required: []string{"org"},
 			}),
 		},
-		[]scopes.Scope{scopes.ReadOrg},
+		scopes.RequireAll(scopes.ReadOrg),
 		listOrgMembersFiltered("admin", "all", "failed to list org admins"),
-	)
+	), rawJSONArrayOutputSchema())
 }
 
 // ListOutsideCollaborators returns users who collaborate on org repos but are not org members.
 func ListOutsideCollaborators(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "list_outside_collaborators",
@@ -190,7 +190,7 @@ func ListOutsideCollaborators(t translations.TranslationHelperFunc) inventory.Se
 				Required: []string{"org"},
 			}),
 		},
-		[]scopes.Scope{scopes.ReadOrg},
+		scopes.RequireAll(scopes.ReadOrg),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			org, err := RequiredParam[string](args, "org")
 			if err != nil {
@@ -234,13 +234,13 @@ func ListOutsideCollaborators(t translations.TranslationHelperFunc) inventory.Se
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONArrayOutputSchema())
 }
 
 // ListOrgInstallations lists GitHub Apps installed on an organization — the third-party
 // access surface for posture audits.
 func ListOrgInstallations(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "list_org_installations",
@@ -257,7 +257,7 @@ func ListOrgInstallations(t translations.TranslationHelperFunc) inventory.Server
 				Required: []string{"org"},
 			}),
 		},
-		[]scopes.Scope{scopes.ReadOrg},
+		scopes.RequireAll(scopes.ReadOrg),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			org, err := RequiredParam[string](args, "org")
 			if err != nil {
@@ -293,12 +293,12 @@ func ListOrgInstallations(t translations.TranslationHelperFunc) inventory.Server
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONObjectOutputSchema())
 }
 
 // ListSecurityManagers returns the team(s) granted security manager privileges.
 func ListSecurityManagers(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "list_security_managers",
@@ -315,7 +315,7 @@ func ListSecurityManagers(t translations.TranslationHelperFunc) inventory.Server
 				Required: []string{"org"},
 			},
 		},
-		[]scopes.Scope{scopes.ReadOrg},
+		scopes.RequireAll(scopes.ReadOrg),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			org, err := RequiredParam[string](args, "org")
 			if err != nil {
@@ -347,12 +347,12 @@ func ListSecurityManagers(t translations.TranslationHelperFunc) inventory.Server
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONArrayOutputSchema())
 }
 
 // ListOrgTeams enumerates teams in an organization.
 func ListOrgTeams(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "list_org_teams",
@@ -369,7 +369,7 @@ func ListOrgTeams(t translations.TranslationHelperFunc) inventory.ServerTool {
 				Required: []string{"org"},
 			}),
 		},
-		[]scopes.Scope{scopes.ReadOrg},
+		scopes.RequireAll(scopes.ReadOrg),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			org, err := RequiredParam[string](args, "org")
 			if err != nil {
@@ -405,13 +405,13 @@ func ListOrgTeams(t translations.TranslationHelperFunc) inventory.ServerTool {
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONArrayOutputSchema())
 }
 
 // ListOrgCodeSecurityConfigs lists central code-security configurations for an org.
 // Available on Cloud and GHES 3.13+.
 func ListOrgCodeSecurityConfigs(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "list_org_code_security_configs",
@@ -429,7 +429,7 @@ func ListOrgCodeSecurityConfigs(t translations.TranslationHelperFunc) inventory.
 				Required: []string{"org"},
 			}),
 		},
-		[]scopes.Scope{scopes.ReadOrg},
+		scopes.RequireAll(scopes.ReadOrg),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			org, err := RequiredParam[string](args, "org")
 			if err != nil {
@@ -439,17 +439,12 @@ func ListOrgCodeSecurityConfigs(t translations.TranslationHelperFunc) inventory.
 			if err != nil {
 				return utils.NewToolResultError(err.Error()), nil, nil
 			}
-			opts := &github.ListOrgCodeSecurityConfigurationOptions{}
-			perPage := pagination.PerPage
-			if perPage > 0 {
-				opts.PerPage = &perPage
-			}
-			if pagination.After != "" {
-				after := pagination.After
-				opts.After = &after
+			opts := &github.ListOrgCodeSecurityConfigurationOptions{
+				PerPage: pagination.PerPage,
+				After:   pagination.After,
 			}
 			if v, ok := args["target_type"].(string); ok && v != "" {
-				opts.TargetType = &v
+				opts.TargetType = v
 			}
 
 			client, err := deps.GetClient(ctx)
@@ -477,5 +472,5 @@ func ListOrgCodeSecurityConfigs(t translations.TranslationHelperFunc) inventory.
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONArrayOutputSchema())
 }

@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"os"
 
-	ghErrors "github.com/github/github-mcp-server/pkg/errors"
-	"github.com/github/github-mcp-server/pkg/inventory"
-	"github.com/github/github-mcp-server/pkg/scopes"
-	"github.com/github/github-mcp-server/pkg/translations"
-	"github.com/github/github-mcp-server/pkg/utils"
-	"github.com/google/go-github/v79/github"
+	ghErrors "github.com/github/github-mcp-server/v2/pkg/errors"
+	"github.com/github/github-mcp-server/v2/pkg/inventory"
+	"github.com/github/github-mcp-server/v2/pkg/scopes"
+	"github.com/github/github-mcp-server/v2/pkg/translations"
+	"github.com/github/github-mcp-server/v2/pkg/utils"
+	"github.com/google/go-github/v92/github"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -46,7 +46,7 @@ func SearchOrgAuditLogs(t translations.TranslationHelperFunc) inventory.ServerTo
 		}
 	}
 
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataOrgs,
 		mcp.Tool{
 			Name:        "search_org_audit_logs",
@@ -61,7 +61,7 @@ func SearchOrgAuditLogs(t translations.TranslationHelperFunc) inventory.ServerTo
 				Required:   []string{"org"},
 			}),
 		},
-		[]scopes.Scope{scopes.AdminOrg},
+		scopes.RequireAll(scopes.AdminOrg),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			org, err := RequiredParam[string](args, "org")
 			if err != nil {
@@ -137,5 +137,5 @@ func SearchOrgAuditLogs(t translations.TranslationHelperFunc) inventory.ServerTo
 
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONObjectOutputSchema())
 }

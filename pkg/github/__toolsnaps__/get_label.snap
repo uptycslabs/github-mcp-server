@@ -1,30 +1,52 @@
 {
   "annotations": {
+    "idempotentHint": false,
     "readOnlyHint": true,
-    "title": "Get a specific label from a repository."
+    "title": "Get a specific label from a repository"
   },
   "description": "Get a specific label from a repository.",
   "inputSchema": {
-    "type": "object",
+    "properties": {
+      "name": {
+        "description": "Label name.",
+        "type": "string"
+      },
+      "owner": {
+        "description": "Repository owner (username or organization name)",
+        "type": "string"
+      },
+      "repo": {
+        "description": "Repository name",
+        "type": "string"
+      }
+    },
     "required": [
       "owner",
       "repo",
       "name"
     ],
-    "properties": {
-      "name": {
-        "type": "string",
-        "description": "Label name."
-      },
-      "owner": {
-        "type": "string",
-        "description": "Repository owner (username or organization name)"
-      },
-      "repo": {
-        "type": "string",
-        "description": "Repository name"
-      }
-    }
+    "type": "object"
   },
-  "name": "get_label"
+  "name": "get_label",
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "color": {
+        "description": "Hex RGB without leading #.",
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "color",
+      "description"
+    ],
+    "type": "object"
+  }
 }

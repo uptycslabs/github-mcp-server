@@ -1,26 +1,36 @@
 {
   "annotations": {
+    "idempotentHint": false,
     "readOnlyHint": true,
     "title": "List code scanning alerts"
   },
   "description": "List code scanning alerts. If `repo` is provided, returns alerts for that repository. If only `owner` is provided, returns the org-wide rollup across all repositories the caller can access (each alert includes a `repository` field for identification).",
   "inputSchema": {
-    "type": "object",
     "properties": {
       "owner": {
-        "type": "string",
-        "description": "The owner of the repository, or the organization name when listing org-wide alerts (no `repo`)."
+        "description": "The owner of the repository, or the organization name when listing org-wide alerts (no `repo`).",
+        "type": "string"
+      },
+      "page": {
+        "description": "Page number for pagination (min 1)",
+        "minimum": 1,
+        "type": "number"
+      },
+      "perPage": {
+        "description": "Results per page for pagination (min 1, max 100)",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "number"
       },
       "ref": {
-        "type": "string",
-        "description": "The Git reference for the results you want to list. Ignored when listing org-wide alerts."
+        "description": "The Git reference for the results you want to list. Ignored when listing org-wide alerts.",
+        "type": "string"
       },
       "repo": {
-        "type": "string",
-        "description": "Optional. The name of the repository. Omit to list org-wide alerts for `owner`."
+        "description": "Optional. The name of the repository. Omit to list org-wide alerts for `owner`.",
+        "type": "string"
       },
       "severity": {
-        "type": "string",
         "description": "Filter code scanning alerts by severity",
         "enum": [
           "critical",
@@ -30,27 +40,198 @@
           "warning",
           "note",
           "error"
-        ]
+        ],
+        "type": "string"
       },
       "state": {
-        "type": "string",
-        "description": "Filter code scanning alerts by state. Defaults to open",
         "default": "open",
+        "description": "Filter code scanning alerts by state. Defaults to open",
         "enum": [
           "open",
           "closed",
           "dismissed",
           "fixed"
-        ]
+        ],
+        "type": "string"
       },
       "tool_name": {
-        "type": "string",
-        "description": "The name of the tool used for code scanning."
+        "description": "The name of the tool used for code scanning.",
+        "type": "string"
       }
     },
     "required": [
       "owner"
-    ]
+    ],
+    "type": "object"
   },
-  "name": "list_code_scanning_alerts"
+  "name": "list_code_scanning_alerts",
+  "outputSchema": {
+    "items": {
+      "additionalProperties": false,
+      "properties": {
+        "dismissed_comment": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "dismissed_reason": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "html_url": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
+        "most_recent_instance": {
+          "additionalProperties": false,
+          "properties": {
+            "commit_sha": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "html_url": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "location": {
+              "additionalProperties": false,
+              "properties": {
+                "end_column": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "end_line": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "path": {
+                  "type": [
+                    "null",
+                    "string"
+                  ]
+                },
+                "start_column": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                },
+                "start_line": {
+                  "type": [
+                    "null",
+                    "integer"
+                  ]
+                }
+              },
+              "type": [
+                "null",
+                "object"
+              ]
+            },
+            "message": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "ref": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "state": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "number": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "rule": {
+          "additionalProperties": false,
+          "properties": {
+            "description": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "help": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "id": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "name": {
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "security_severity_level": {
+              "description": "Security impact level, distinct from rule diagnostic severity.",
+              "type": [
+                "null",
+                "string"
+              ]
+            },
+            "severity": {
+              "type": [
+                "null",
+                "string"
+              ]
+            }
+          },
+          "type": [
+            "null",
+            "object"
+          ]
+        },
+        "state": {
+          "type": [
+            "null",
+            "string"
+          ]
+        }
+      },
+      "type": [
+        "null",
+        "object"
+      ]
+    },
+    "type": [
+      "null",
+      "array"
+    ]
+  }
 }
