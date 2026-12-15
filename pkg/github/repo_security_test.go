@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/github/github-mcp-server/internal/toolsnaps"
-	"github.com/github/github-mcp-server/pkg/translations"
-	"github.com/google/go-github/v79/github"
+	"github.com/github/github-mcp-server/v2/internal/toolsnaps"
+	"github.com/github/github-mcp-server/v2/pkg/translations"
+	"github.com/google/go-github/v92/github"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -30,14 +30,14 @@ func Test_GetRepoSecuritySettings(t *testing.T) {
 	assert.ElementsMatch(t, schema.Required, []string{"owner", "repo"})
 
 	mockRepo := &github.Repository{
-		Name:          github.Ptr("test-repo"),
-		FullName:      github.Ptr("owner/test-repo"),
-		Private:       github.Ptr(true),
-		Visibility:    github.Ptr("private"),
-		DefaultBranch: github.Ptr("main"),
+		Name:          new("test-repo"),
+		FullName:      new("owner/test-repo"),
+		Private:       new(true),
+		Visibility:    new("private"),
+		DefaultBranch: new("main"),
 		SecurityAndAnalysis: &github.SecurityAndAnalysis{
-			SecretScanning:              &github.SecretScanning{Status: github.Ptr("enabled")},
-			SecretScanningPushProtection: &github.SecretScanningPushProtection{Status: github.Ptr("enabled")},
+			SecretScanning:               &github.SecretScanning{Status: new("enabled")},
+			SecretScanningPushProtection: &github.SecretScanningPushProtection{Status: new("enabled")},
 		},
 	}
 
@@ -103,7 +103,7 @@ func Test_GetRepoSecuritySettings(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			client := github.NewClient(tc.mockedClient)
+			client := mustNewGHClient(t, tc.mockedClient)
 			deps := BaseDeps{Client: client}
 			handler := toolDef.Handler(deps)
 			request := createMCPRequest(tc.requestArgs)

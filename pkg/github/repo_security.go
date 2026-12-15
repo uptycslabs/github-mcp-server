@@ -6,12 +6,12 @@ import (
 	"io"
 	"net/http"
 
-	ghErrors "github.com/github/github-mcp-server/pkg/errors"
-	"github.com/github/github-mcp-server/pkg/inventory"
-	"github.com/github/github-mcp-server/pkg/scopes"
-	"github.com/github/github-mcp-server/pkg/translations"
-	"github.com/github/github-mcp-server/pkg/utils"
-	"github.com/google/go-github/v79/github"
+	ghErrors "github.com/github/github-mcp-server/v2/pkg/errors"
+	"github.com/github/github-mcp-server/v2/pkg/inventory"
+	"github.com/github/github-mcp-server/v2/pkg/scopes"
+	"github.com/github/github-mcp-server/v2/pkg/translations"
+	"github.com/github/github-mcp-server/v2/pkg/utils"
+	"github.com/google/go-github/v92/github"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -20,7 +20,7 @@ import (
 // metadata. Cheaper than asking the AI to call get_repository and pluck fields itself,
 // and produces a focused payload for posture investigations.
 func GetRepoSecuritySettings(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataRepos,
 		mcp.Tool{
 			Name:        "get_repo_security_settings",
@@ -38,7 +38,7 @@ func GetRepoSecuritySettings(t translations.TranslationHelperFunc) inventory.Ser
 				Required: []string{"owner", "repo"},
 			},
 		},
-		[]scopes.Scope{scopes.Repo},
+		scopes.RequireAll(scopes.Repo),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			owner, err := RequiredParam[string](args, "owner")
 			if err != nil {
@@ -98,7 +98,7 @@ func GetRepoSecuritySettings(t translations.TranslationHelperFunc) inventory.Ser
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONObjectOutputSchema())
 }
 
 // secretScanningPushProtectionState returns "enabled", "disabled", or "" when unknown.
@@ -118,7 +118,7 @@ func secretScanningPushProtectionState(r *github.Repository) string {
 // GetBranchProtection returns the classic branch-protection ruleset for a single branch.
 // For modern protection, prefer list_repo_rulesets / get_repo_ruleset.
 func GetBranchProtection(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataRepos,
 		mcp.Tool{
 			Name:        "get_branch_protection",
@@ -137,7 +137,7 @@ func GetBranchProtection(t translations.TranslationHelperFunc) inventory.ServerT
 				Required: []string{"owner", "repo", "branch"},
 			},
 		},
-		[]scopes.Scope{scopes.Repo},
+		scopes.RequireAll(scopes.Repo),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			owner, err := RequiredParam[string](args, "owner")
 			if err != nil {
@@ -177,13 +177,13 @@ func GetBranchProtection(t translations.TranslationHelperFunc) inventory.ServerT
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONObjectOutputSchema())
 }
 
 // ListRepoRulesets lists all rulesets configured on a repository, including those
 // inherited from the parent organization or enterprise.
 func ListRepoRulesets(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataRepos,
 		mcp.Tool{
 			Name:        "list_repo_rulesets",
@@ -202,7 +202,7 @@ func ListRepoRulesets(t translations.TranslationHelperFunc) inventory.ServerTool
 				Required: []string{"owner", "repo"},
 			}),
 		},
-		[]scopes.Scope{scopes.Repo},
+		scopes.RequireAll(scopes.Repo),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			owner, err := RequiredParam[string](args, "owner")
 			if err != nil {
@@ -217,7 +217,8 @@ func ListRepoRulesets(t translations.TranslationHelperFunc) inventory.ServerTool
 				return utils.NewToolResultError(err.Error()), nil, nil
 			}
 			opts := &github.RepositoryListRulesetsOptions{
-				ListOptions: github.ListOptions{Page: pagination.Page, PerPage: pagination.PerPage},
+				Page:    pagination.Page,
+				PerPage: pagination.PerPage,
 			}
 			if v, ok := args["includes_parents"].(bool); ok {
 				opts.IncludesParents = &v
@@ -248,13 +249,13 @@ func ListRepoRulesets(t translations.TranslationHelperFunc) inventory.ServerTool
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONArrayOutputSchema())
 }
 
 // GetRepoRuleset fetches a single ruleset by ID, including its full rule list and
 // inherited-from-parent flag (if applicable).
 func GetRepoRuleset(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataRepos,
 		mcp.Tool{
 			Name:        "get_repo_ruleset",
@@ -274,7 +275,7 @@ func GetRepoRuleset(t translations.TranslationHelperFunc) inventory.ServerTool {
 				Required: []string{"owner", "repo", "ruleset_id"},
 			},
 		},
-		[]scopes.Scope{scopes.Repo},
+		scopes.RequireAll(scopes.Repo),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			owner, err := RequiredParam[string](args, "owner")
 			if err != nil {
@@ -318,13 +319,13 @@ func GetRepoRuleset(t translations.TranslationHelperFunc) inventory.ServerTool {
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONObjectOutputSchema())
 }
 
 // GetCodeownersErrors returns the list of CODEOWNERS file syntax/path errors for a repo.
 // Useful for validating that the file actually maps owners as intended.
 func GetCodeownersErrors(t translations.TranslationHelperFunc) inventory.ServerTool {
-	return NewTool(
+	return rawJSONOutputTool(NewTool(
 		ToolsetMetadataRepos,
 		mcp.Tool{
 			Name:        "get_codeowners_errors",
@@ -343,7 +344,7 @@ func GetCodeownersErrors(t translations.TranslationHelperFunc) inventory.ServerT
 				Required: []string{"owner", "repo"},
 			},
 		},
-		[]scopes.Scope{scopes.Repo},
+		scopes.RequireAll(scopes.Repo),
 		func(ctx context.Context, deps ToolDependencies, _ *mcp.CallToolRequest, args map[string]any) (*mcp.CallToolResult, any, error) {
 			owner, err := RequiredParam[string](args, "owner")
 			if err != nil {
@@ -387,5 +388,21 @@ func GetCodeownersErrors(t translations.TranslationHelperFunc) inventory.ServerT
 			}
 			return utils.NewToolResultText(string(r)), nil, nil
 		},
-	)
+	), rawJSONObjectOutputSchema())
+}
+
+// rawJSONOutputTool gives a map-args tool a concrete (passthrough) output type,
+// as upstream requires for every registered tool; the structured content is the
+// tool's JSON text result. Same approach as the agent automation tools.
+// ponytail: opaque output schemas; define curated output structs if clients need field-level schemas.
+func rawJSONOutputTool(legacy inventory.ServerTool, schema *jsonschema.Schema) inventory.ServerTool {
+	return typedGovernanceTool(legacy, schema, decodeGovernanceJSON[json.RawMessage])
+}
+
+func rawJSONObjectOutputSchema() *jsonschema.Schema {
+	return &jsonschema.Schema{Type: "object", AdditionalProperties: &jsonschema.Schema{}}
+}
+
+func rawJSONArrayOutputSchema() *jsonschema.Schema {
+	return &jsonschema.Schema{Types: []string{"array", "null"}, Items: rawJSONObjectOutputSchema()}
 }
