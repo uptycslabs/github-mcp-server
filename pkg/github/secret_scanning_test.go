@@ -405,12 +405,12 @@ func Test_ListSecretScanningAlertLocations(t *testing.T) {
 
 	mockLocations := []*github.SecretScanningAlertLocation{
 		{
-			Type: github.Ptr("commit"),
+			Type: new("commit"),
 			Details: &github.SecretScanningAlertLocationDetails{
-				Path:      github.Ptr("src/config.js"),
-				Startline: github.Ptr(42),
-				EndLine:   github.Ptr(42),
-				BlobSHA:   github.Ptr("abc123def"),
+				Path:      new("src/config.js"),
+				Startline: new(42),
+				EndLine:   new(42),
+				BlobSHA:   new("abc123def"),
 			},
 		},
 	}

@@ -84,12 +84,10 @@ func SearchOrgAuditLogs(t translations.TranslationHelperFunc) inventory.ServerTo
 			}
 
 			opts := &github.GetAuditLogOptions{
-				Phrase: &phrase,
-				Order:  &order,
-				ListCursorOptions: github.ListCursorOptions{
-					PerPage: pagination.PerPage,
-					After:   pagination.After,
-				},
+				Phrase:  &phrase,
+				Order:   &order,
+				PerPage: pagination.PerPage,
+				After:   pagination.After,
 			}
 
 			// Only set Include for Cloud — GHES does not support it

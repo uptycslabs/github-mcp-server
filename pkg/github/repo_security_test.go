@@ -30,14 +30,14 @@ func Test_GetRepoSecuritySettings(t *testing.T) {
 	assert.ElementsMatch(t, schema.Required, []string{"owner", "repo"})
 
 	mockRepo := &github.Repository{
-		Name:          github.Ptr("test-repo"),
-		FullName:      github.Ptr("owner/test-repo"),
-		Private:       github.Ptr(true),
-		Visibility:    github.Ptr("private"),
-		DefaultBranch: github.Ptr("main"),
+		Name:          new("test-repo"),
+		FullName:      new("owner/test-repo"),
+		Private:       new(true),
+		Visibility:    new("private"),
+		DefaultBranch: new("main"),
 		SecurityAndAnalysis: &github.SecurityAndAnalysis{
-			SecretScanning:               &github.SecretScanning{Status: github.Ptr("enabled")},
-			SecretScanningPushProtection: &github.SecretScanningPushProtection{Status: github.Ptr("enabled")},
+			SecretScanning:               &github.SecretScanning{Status: new("enabled")},
+			SecretScanningPushProtection: &github.SecretScanningPushProtection{Status: new("enabled")},
 		},
 	}
 

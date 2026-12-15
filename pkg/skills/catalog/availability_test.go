@@ -15,7 +15,7 @@ import (
 
 // These tools have no suitable bundled workflow today. Add an explicit,
 // specific reason here when adding a tool without catalog coverage.
-var toolCoverageExemptions = map[string]string{
+var toolCoverageExemptions = map[string]string{ //nolint:gosec // G101: keys are tool names (e.g. secret scanning tools), not credentials
 	"add_issue_comment_reaction":                  "Reactions are optional social signals, not a workflow in the current skills.",
 	"add_issue_reaction":                          "Reactions are optional social signals, not a workflow in the current skills.",
 	"add_pull_request_review_comment_reaction":    "Reactions are optional social signals, not a workflow in the current skills.",

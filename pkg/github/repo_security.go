@@ -217,7 +217,8 @@ func ListRepoRulesets(t translations.TranslationHelperFunc) inventory.ServerTool
 				return utils.NewToolResultError(err.Error()), nil, nil
 			}
 			opts := &github.RepositoryListRulesetsOptions{
-				ListOptions: github.ListOptions{Page: pagination.Page, PerPage: pagination.PerPage},
+				Page:    pagination.Page,
+				PerPage: pagination.PerPage,
 			}
 			if v, ok := args["includes_parents"].(bool); ok {
 				opts.IncludesParents = &v

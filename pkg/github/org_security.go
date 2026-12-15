@@ -110,9 +110,10 @@ func listOrgMembersFiltered(role, filter, errCtx string) func(ctx context.Contex
 			return utils.NewToolResultError(err.Error()), nil, nil
 		}
 		opts := &github.ListMembersOptions{
-			Filter:      filter,
-			Role:        role,
-			ListOptions: github.ListOptions{Page: pagination.Page, PerPage: pagination.PerPage},
+			Filter:  filter,
+			Role:    role,
+			Page:    pagination.Page,
+			PerPage: pagination.PerPage,
 		}
 
 		client, err := deps.GetClient(ctx)
@@ -205,8 +206,9 @@ func ListOutsideCollaborators(t translations.TranslationHelperFunc) inventory.Se
 				return utils.NewToolResultError(err.Error()), nil, nil
 			}
 			opts := &github.ListOutsideCollaboratorsOptions{
-				Filter:      filter,
-				ListOptions: github.ListOptions{Page: pagination.Page, PerPage: pagination.PerPage},
+				Filter:  filter,
+				Page:    pagination.Page,
+				PerPage: pagination.PerPage,
 			}
 
 			client, err := deps.GetClient(ctx)
@@ -327,7 +329,9 @@ func ListSecurityManagers(t translations.TranslationHelperFunc) inventory.Server
 				return utils.NewToolResultErrorFromErr("failed to get GitHub client", err), nil, nil
 			}
 
-			teams, resp, err := client.Organizations.ListSecurityManagerTeams(ctx, org)
+			// TODO: move to ListTeamsAssignedToOrgRole (security manager is now an org role);
+			// that needs the role ID looked up first, so it is a behaviour change to test separately.
+			teams, resp, err := client.Organizations.ListSecurityManagerTeams(ctx, org) //nolint:staticcheck // SA1019: kept to preserve the current behaviour, see TODO
 			if err != nil {
 				return ghErrors.NewGitHubAPIErrorResponse(ctx, "failed to list security manager teams", resp, err), nil, nil
 			}

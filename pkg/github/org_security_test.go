@@ -30,8 +30,8 @@ func Test_ListOrgAdmins(t *testing.T) {
 	assert.ElementsMatch(t, schema.Required, []string{"org"})
 
 	mockAdmins := []*github.User{
-		{Login: github.Ptr("admin1"), ID: github.Ptr(int64(1))},
-		{Login: github.Ptr("admin2"), ID: github.Ptr(int64(2))},
+		{Login: new("admin1"), ID: new(int64(1))},
+		{Login: new("admin2"), ID: new(int64(2))},
 	}
 
 	tests := []struct {
